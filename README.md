@@ -1,108 +1,54 @@
-# VoxGrip - VS Code Software-Only Backend
+# VoxGrip
 
-This is a hardware-free prototype of the software pipeline for VoxGrip.
+**Voice-controlled robotic hand**: say *"grab the bottle"* and VoxGrip turns your speech into a command, finds the object with a camera, works out the finger and wrist movements, and confirms out loud. Speech recognition runs fully **offline**.
+
+This repo is the hardware-free prototype of the software pipeline: servo movements are simulated and printed, so it runs on any laptop with a mic and a webcam.
 
 ## Pipeline
 
-Microphone
--> Offline STT (Vosk)
--> Intent Parser
--> Object Detection (YOLO)
--> Arm Brain
--> Simulated Servo Commands
--> TTS
-
-## 1. Create a virtual environment
-
-Windows PowerShell:
-
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
+```
+Microphone → Vosk (offline speech-to-text) → intent parser
+          → YOLO11 object detection (for grab/pick commands)
+          → arm controller → simulated servos (5 fingers + wrist)
+          → spoken feedback (pyttsx3)
 ```
 
-If PowerShell blocks activation, use Command Prompt:
+## Voice commands
 
-```cmd
-.venv\Scripts\activate.bat
-```
+| Say | What happens |
+|---|---|
+| "Open the hand" / "Close the hand" | Opens or closes all five fingers |
+| "Grab the bottle", "Pick up the cup" | Checks the camera for the object, then grips it |
+| "Release object" | Opens the hand |
+| "Rotate wrist left" / "right", "Center wrist" | Moves the wrist servo |
+| "Stop" | Emergency stop, checked before any other command |
 
-## 2. Install dependencies
+Graspable targets: 15 everyday objects from the COCO classes (bottle, cup, bowl, phone, book, apple, and more).
+
+## Tech stack
+
+Python · Vosk · Ultralytics YOLO11 · OpenCV · sounddevice · pyttsx3 · NumPy
+
+## Run it
 
 ```bash
+git clone https://github.com/SanskrutiKulkarni-97/VoxGrip.git
+cd VoxGrip
+python -m venv .venv
+.venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## 3. Install an offline Vosk English model
+1. Download **vosk-model-small-en-us-0.15** from the [Vosk models page](https://alphacephei.com/vosk/models) and extract it into `models/` so the path is `models/vosk-model-small-en-us-0.15`.
+2. Run `python main.py`. The YOLO11 weights download automatically on the first run.
 
-Download an English Vosk model from the official Vosk models page.
+## Next step: real hardware
 
-Extract the model folder into:
-
-```text
-models/
-```
-
-The default expected path is:
-
-```text
-models/vosk-model-small-en-us-0.15
-```
-
-If your downloaded model has a different folder name, change `VOSK_MODEL_PATH` at the top of `main.py`.
-
-## 4. Run
-
-```bash
-python main.py
-```
-
-The first YOLO run may download the model specified by `YOLO_MODEL`.
-
-## Example commands
-
-- Open the hand
-- Close the hand
-- Grab the bottle
-- Pick up the cup
-- Release object
-- Rotate wrist left
-- Rotate wrist right
-- Center wrist
-- Stop
-
-## Important
-
-This version does NOT control real hardware.
-
-The `SimulatedArm` class prints the equivalent servo movement. Later it can be replaced with actual PCA9685/servo control.
-
-The object detector uses a pretrained general-purpose YOLO model. It is not a custom prosthetic-hand/object-grasping model.
+The `SimulatedArm` class is the only part that changes. It will be replaced by PCA9685-driven servo control (MG996R / RDS3115 servos), with the rest of the pipeline staying the same.
 
 ## Troubleshooting
 
-### Microphone problem
-
-Check Windows Settings -> System -> Sound -> Input and make sure the correct microphone is selected.
-
-### Camera problem
-
-Try:
-
-```python
-CAMERA_INDEX = 1
-```
-
-instead of 0.
-
-### Vosk model problem
-
-Make sure the extracted folder exactly matches `VOSK_MODEL_PATH`.
-
-### pyttsx3 voice problem
-
-On Windows, pyttsx3 normally uses the installed Windows speech engine. Check that Windows has an available speech voice.
-
-### YOLO download problem
-
-If automatic model download is blocked, download the Ultralytics model separately and set `YOLO_MODEL` to its local path.
+- **Microphone not picked up:** check the default input device in your OS sound settings.
+- **Camera won't open:** set `CAMERA_INDEX = 1` in `main.py`.
+- **Vosk error:** the extracted folder name must match `VOSK_MODEL_PATH` exactly.
+- **YOLO download blocked:** download the weights manually and point `YOLO_MODEL` at the file.
